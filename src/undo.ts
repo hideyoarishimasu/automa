@@ -39,6 +39,12 @@ export function rollback(root: string, log: SpinLog): string[] {
   return stuck;
 }
 
+/** Reads a spin's undo log. Older logs without createdDirs still load. */
+export function readSpinLog(p: string): SpinLog {
+  const log = readJson<Partial<SpinLog>>(p, {});
+  return { version: 1, actions: log.actions ?? [], fingerprints: log.fingerprints ?? {}, createdDirs: log.createdDirs ?? [] };
+}
+
 export function spinsDir(root: string): string {
   return path.join(root, STATE_DIR, "spins");
 }
@@ -50,7 +56,7 @@ export function undoLast(root: string): { message: string; code: number } {
   const last = logs.at(-1);
   if (last === undefined) return { message: "Nothing to undo.", code: 0 };
   const logPath = path.join(dir, last);
-  const log = readJson<SpinLog>(logPath, { version: 1, actions: [], fingerprints: {}, createdDirs: [] });
+  const log = readSpinLog(logPath);
   const stuck = rollback(root, log);
   fs.renameSync(logPath, logPath.replace(/\.json$/, ".undone"));
   const memPath = path.join(root, STATE_DIR, "memory.json");

@@ -1,9 +1,8 @@
 /** Lists past spins from their logs, newest first, so you can review what the wheel did. */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { readJson } from "./fsutil.js";
-import { spinsDir } from "./undo.js";
-import type { Action, SpinLog } from "./types.js";
+import { readSpinLog, spinsDir } from "./undo.js";
+import type { Action } from "./types.js";
 
 const STATUS: Record<string, string> = {
   ".json": "applied",
@@ -26,7 +25,7 @@ export function spinHistory(root: string): SpinEntry[] {
     .sort()
     .reverse()
     .map((f) => {
-      const log = readJson<SpinLog>(path.join(dir, f), { version: 1, actions: [], fingerprints: {}, createdDirs: [] });
+      const log = readSpinLog(path.join(dir, f));
       const counts = { move: 0, quarantine: 0, archive: 0 };
       for (const a of log.actions) counts[a.kind] += 1;
       return { id: path.basename(f, path.extname(f)), status: STATUS[path.extname(f)] ?? "?", counts };
