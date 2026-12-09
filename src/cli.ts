@@ -10,6 +10,7 @@
  * mahoraga trust <folder> <rule> <tier>     set ask, act or silent by hand
  * mahoraga status <folder>                  spins, rules, trust tiers
  * mahoraga purge <folder> [--apply] [--days N]   delete quarantine older than N days (default 30)
+ * mahoraga watch <folder> [--dry] [--quiet SECONDS]   spin --auto whenever new files land
  * mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]   print the line to add
  * Exit codes: 0 success, 1 validation problem, 2 bad input.
  */
@@ -21,6 +22,7 @@ import { currentOs, scheduleText, type Os } from "./schedule.js";
 import { approve, InputError, listSuggestions, reject, setTrust, status } from "./suggest.js";
 import { checkPolicy, RefusedError } from "./understand.js";
 import { undoLast } from "./undo.js";
+import { QUIET_MS, watch } from "./watch.js";
 import { spin } from "./wheel.js";
 
 const USAGE = `Usage:
@@ -30,9 +32,10 @@ const USAGE = `Usage:
   mahoraga reject <folder> <id>
   mahoraga trust <folder> <rule> <ask|act|silent>
   mahoraga purge <folder> [--apply] [--days N]
+  mahoraga watch <folder> [--dry] [--quiet SECONDS]
   mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]`;
 
-const COMMANDS = ["spin", "undo", "suggest", "approve", "reject", "trust", "status", "purge", "schedule"];
+const COMMANDS = ["spin", "undo", "suggest", "approve", "reject", "trust", "status", "purge", "schedule", "watch"];
 
 function need(v: string | undefined, what: string): string {
   if (v === undefined) throw new InputError(`missing ${what}`);
@@ -50,6 +53,8 @@ function run(argv: string[]): number {
       as: { type: "string" },
       at: { type: "string", default: "09:00" },
       os: { type: "string" },
+      dry: { type: "boolean", default: false },
+      quiet: { type: "string" },
     },
   });
   const [cmd, folderArg, a1, a2] = positionals;
@@ -76,6 +81,25 @@ function run(argv: string[]): number {
     case "reject": console.log(reject(root, need(a1, "suggestion id"))); return 0;
     case "trust": console.log(setTrust(root, need(a1, "rule"), need(a2, "tier"))); return 0;
     case "status": console.log(status(root)); return 0;
+    case "watch": {
+      if (values.apply) throw new InputError("watch never uses --apply: nobody is there to approve. Trusted rules act; others wait.");
+      const quietMs = values.quiet === undefined ? QUIET_MS : Number(values.quiet) * 1000;
+      if (!Number.isFinite(quietMs) || quietMs < 0) throw new InputError("--quiet must be a number of seconds");
+      const w = watch(root, {
+        mode: values.dry ? "dry" : "auto",
+        quietMs,
+        onSpin: (s) => {
+          if (s.actions.length || s.held.length || s.problems.length) console.log(s.report);
+        },
+        onError: (e) => console.error(`Spin failed: ${(e as Error).message}`),
+      });
+      console.log(`Watching ${root} (${values.dry ? "dry run" : "trusted rules act"}). Press Ctrl+C to stop.`);
+      process.on("SIGINT", () => {
+        w.close();
+        process.exit(0);
+      });
+      return 0;
+    }
     case "schedule": {
       if (a1 !== "daily") throw new InputError("only `daily` is supported for now");
       const osName = values.os ?? currentOs();

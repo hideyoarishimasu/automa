@@ -18,6 +18,7 @@ Needs Node 24 LTS or newer. No runtime dependencies.
     mahoraga reject <folder> <id>                     # never suggest it again
     mahoraga trust <folder> <rule> <ask|act|silent>   # set a tier by hand
     mahoraga purge <folder> [--apply] [--days 30]     # delete old quarantine (manual only)
+    mahoraga watch <folder> [--dry] [--quiet 5]       # spin --auto whenever new files land
     mahoraga schedule <folder> daily [--at 09:00]     # print the cron/launchd/schtasks line
 
 Exit codes: 0 success, 1 validation problem (spin rolled back), 2 bad input or refused folder.
@@ -46,6 +47,10 @@ Every rule (each folder, plus `duplicates` and `archive`) starts at **ask**: it 
 ## Duplicates and archive
 
 Duplicates (same content hash) are never deleted. The shortest-named copy stays; the others move to `.mahoraga/quarantine/<spin>/`, and undo brings them back.
+
+After you approve a rule, files of that type already in `Other/` move to the new folder on the next spin.
+
+Watch mode waits for 5 quiet seconds after new files land, then spins with `--auto`, so only trusted rules act. It never uses `--apply`.
 
 Archiving is off by default. Set `"archiveAfterDays": 180` in `.mahoraga/rules.json` and sorted files untouched that long move to `Archive/<folder>/`.
 
