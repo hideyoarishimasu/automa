@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { organizedFiles } from "./retrieve.js";
+import { makeIgnore } from "./ignore.js";
 import { folderFor, nameRuleFor } from "./reason.js";
 import { OTHER, ruleFolders, type SpinState } from "./types.js";
 
@@ -12,15 +13,15 @@ export function staleFiles(s: SpinState): string[] {
   const days = s.rules.archiveAfterDays;
   if (days === null) return [];
   const cutoff = s.startedAt - days * 86_400_000;
-  return organizedFiles(s.root, ruleFolders(s.rules))
+  return organizedFiles(s.root, ruleFolders(s.rules), makeIgnore(s.rules.ignore))
     .filter((rel) => fs.statSync(path.join(s.root, rel)).mtimeMs < cutoff);
 }
 
 /** Files in Other/ that a rule now covers, and sorted files a name rule claims for another folder. */
 export function resortable(s: SpinState): string[] {
-  const inOther = organizedFiles(s.root, [])
+  const inOther = organizedFiles(s.root, [], makeIgnore(s.rules.ignore))
     .filter((rel) => folderFor(rel, s.rules.folders, s.rules.names) !== OTHER);
-  const claimed = organizedFiles(s.root, ruleFolders(s.rules)).filter((rel) => {
+  const claimed = organizedFiles(s.root, ruleFolders(s.rules), makeIgnore(s.rules.ignore)).filter((rel) => {
     const target = nameRuleFor(rel, s.rules.names);
     return target !== undefined && target !== rel.split(path.sep)[0];
   });
@@ -28,8 +29,9 @@ export function resortable(s: SpinState): string[] {
 }
 
 export function plan(s: SpinState, batchSize: number = BATCH_SIZE): SpinState {
+  const skip = makeIgnore(s.rules.ignore);
   const loose = fs.readdirSync(s.root, { withFileTypes: true })
-    .filter((d) => d.isFile() && !d.name.startsWith("."))
+    .filter((d) => d.isFile() && !d.name.startsWith(".") && !skip(d.name))
     .map((d) => d.name)
     .sort();
   const resort = resortable(s);

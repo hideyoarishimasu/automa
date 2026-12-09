@@ -21,6 +21,7 @@ export const DEFAULT_RULES: Rules = {
     Screenshots: ["screenshot", "screencast"],
     Receipts: ["invoice", "receipt"],
   },
+  ignore: [],
   renameStyle: "kebab",
   // GUESS: off until you set a number of days in rules.json (180 is a common choice).
   archiveAfterDays: null,
@@ -44,6 +45,7 @@ export function loadRules(root: string): Rules {
     folders: r.folders ?? DEFAULT_RULES.folders,
     // A rules.json written before name rules existed gets none, so nothing changes under you.
     names: r.names ?? (r.folders ? {} : DEFAULT_RULES.names),
+    ignore: r.ignore ?? [],
     renameStyle: "kebab",
     archiveAfterDays: r.archiveAfterDays ?? null,
   };

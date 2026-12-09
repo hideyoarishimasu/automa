@@ -1,6 +1,6 @@
 {
   "name": "mahoraga",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "description": "MahoRaga - one spin of the wheel for folder and file management",
   "type": "module",

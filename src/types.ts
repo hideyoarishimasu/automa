@@ -6,6 +6,8 @@ export interface Rules {
   folders: Record<string, string[]>;
   /** Folder name -> words; a file whose name holds one of these words goes there. Beats extension rules. */
   names: Record<string, string[]>;
+  /** Extra file name patterns to leave alone (* and ? wildcards, case-insensitive). Built-in ones always apply. */
+  ignore: string[];
   /** How file names are cleaned. Only "kebab" for now. */
   renameStyle: "kebab";
   /** Sorted files untouched this many days move to Archive/<folder>/. null turns archiving off. */
