@@ -51,3 +51,13 @@ test("old suggestion files (ext field, no kind) still load", (t) => {
   const dir = tmpFolder(t, { "s.json": JSON.stringify({ version: 1, items: [{ id: "ext-xyz", ext: "xyz", folder: "XYZ", seen: 3, status: "pending" }] }) });
   assert.deepEqual(loadSuggestionsFile(path.join(dir, "s.json")).items[0], { id: "ext-xyz", kind: "ext", value: "xyz", folder: "XYZ", seen: 3, status: "pending" });
 });
+
+test("re-sorting files does not count their words or types again", (t) => {
+  const dir = tmpFolder(t);
+  for (let i = 1; i <= 5; i++) add(dir, `Tax Return Budget ${i}.pdf`);
+  spin(dir, "apply");
+  approve(dir, "name-return", "Taxes");
+  const s = spin(dir, "apply");
+  assert.equal(s.actions.length, 5);
+  assert.equal(s.memory.nameWords["budget"], 5, "still 5, not 10");
+});

@@ -29,7 +29,8 @@ export function countableWords(name: string, rules: Rules): string[] {
 export function updateMemory(memory: Memory, s: SpinState): Memory {
   const unknownTypes = { ...memory.unknownTypes };
   const words = { ...memory.nameWords };
-  for (const f of s.actions.filter((a) => a.kind === "move").map((a) => a.from)) {
+  // Only loose files count. Re-sorted files were counted when they first arrived.
+  for (const f of s.actions.filter((a) => a.kind === "move" && !a.from.includes(path.sep)).map((a) => a.from)) {
     const ext = path.extname(f).slice(1).toLowerCase();
     if (ext && folderFor(f, s.rules.folders, s.rules.names) === OTHER) unknownTypes[ext] = (unknownTypes[ext] ?? 0) + 1;
     for (const w of countableWords(f, s.rules)) words[w] = (words[w] ?? 0) + 1;
