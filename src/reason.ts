@@ -18,7 +18,8 @@ export function cleanName(name: string): string {
 /** Lowercase words in a file name (without its folder and extension). */
 export function nameWords(name: string): string[] {
   const base = path.basename(name, path.extname(name));
-  return base.normalize("NFKD").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  // Drop accents first, so "résumé" is one word, "resume".
+  return base.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
 
 /** The name rule that matches, if any. "invoice" also matches "invoices". */

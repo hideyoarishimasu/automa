@@ -11,6 +11,7 @@ import { plan } from "../src/plan.js";
 import { reason } from "../src/reason.js";
 import { retrieve } from "../src/retrieve.js";
 import { understand } from "../src/understand.js";
+import { undoLast } from "../src/undo.js";
 import { spin } from "../src/wheel.js";
 import { snapshot, tmpFolder } from "./helpers.js";
 
@@ -59,4 +60,15 @@ test("a broken state file gives a clear error, not a crash", (t) => {
   const r = spawnSync(process.execPath, [CLI, "spin", dir]);
   assert.equal(r.status, 2);
   assert.match(r.stderr.toString(), /Broken state: can't read .*memory\.json/);
+});
+
+test("undo leaves a new file at the old path alone and says where ours went", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "ours" });
+  spin(dir, "apply");
+  fs.writeFileSync(path.join(dir, "a.txt"), "a new one");
+  const r = undoLast(dir);
+  assert.equal(r.code, 1);
+  assert.match(r.message, /a\.txt \(a different file is there now; yours is still at Documents\/a\.txt\)/);
+  assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "a new one");
+  assert.equal(fs.readFileSync(path.join(dir, "Documents/a.txt"), "utf8"), "ours");
 });

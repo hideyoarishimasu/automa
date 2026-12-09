@@ -61,3 +61,7 @@ test("re-sorting files does not count their words or types again", (t) => {
   assert.equal(s.actions.length, 5);
   assert.equal(s.memory.nameWords["budget"], 5, "still 5, not 10");
 });
+
+test("accented names stay whole words", () => {
+  assert.deepEqual(nameWords("Mon Résumé Café.pdf"), ["mon", "resume", "cafe"]);
+});

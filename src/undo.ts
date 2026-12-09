@@ -12,8 +12,12 @@ export function rollback(root: string, log: SpinLog): string[] {
   for (const a of [...log.actions].reverse()) {
     const moved = path.join(root, a.to);
     const original = path.join(root, a.from);
-    if (fs.existsSync(moved) && !fs.existsSync(original)) fs.renameSync(moved, original);
-    else if (!fs.existsSync(original)) stuck.push(a.from); // Neither place: should never happen.
+    const hasMoved = fs.existsSync(moved);
+    const hasOriginal = fs.existsSync(original);
+    if (hasMoved && !hasOriginal) fs.renameSync(moved, original);
+    // Something new now sits at the old path: leave both alone, and say where ours is.
+    else if (hasMoved && hasOriginal) stuck.push(`${a.from} (a different file is there now; yours is still at ${a.to})`);
+    else if (!hasOriginal) stuck.push(a.from); // Neither place: should never happen.
     // Only the original exists: it was never moved (e.g. a crash mid-spin). Nothing to do.
   }
   for (const d of [...log.createdDirs].reverse()) {
@@ -39,6 +43,6 @@ export function undoLast(root: string): { message: string; code: number } {
   fs.renameSync(logPath, logPath.replace(/\.json$/, ".undone"));
   const memPath = path.join(root, STATE_DIR, "memory.json");
   if (fs.existsSync(memPath)) writeJson(memPath, recordUndo(loadMemory(root), new Set(log.actions.map(ruleOf))));
-  if (stuck.length) return { message: `Undo finished, but could not find: ${stuck.join(", ")}`, code: 1 };
+  if (stuck.length) return { message: `Undo finished, but could not restore: ${stuck.join("; ")}`, code: 1 };
   return { message: `Undid ${log.actions.length} actions from ${last}.`, code: 0 };
 }
