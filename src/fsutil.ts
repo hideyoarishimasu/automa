@@ -15,8 +15,16 @@ export function fingerprint(p: string): string {
   return `${fs.statSync(p).size}:${hash.digest("hex")}`;
 }
 
+/** A state file under .mahoraga/ that can't be read. */
+export class StateError extends Error {}
+
 export function readJson<T>(p: string, fallback: T): T {
-  return fs.existsSync(p) ? (JSON.parse(fs.readFileSync(p, "utf8")) as T) : fallback;
+  if (!fs.existsSync(p)) return fallback;
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8")) as T;
+  } catch (e) {
+    throw new StateError(`can't read ${p} (${(e as Error).message}). Fix the file, or move it away to reset it.`);
+  }
 }
 
 export function writeJson(p: string, data: unknown): void {

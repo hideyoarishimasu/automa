@@ -21,6 +21,8 @@ import { KEEP_DAYS, purge } from "./purge.js";
 import { currentOs, scheduleText, type Os } from "./schedule.js";
 import { approve, InputError, listSuggestions, reject, setTrust, status } from "./suggest.js";
 import { checkPolicy, RefusedError } from "./understand.js";
+import { StateError } from "./fsutil.js";
+import { LockedError, withLock } from "./lock.js";
 import { undoLast } from "./undo.js";
 import { QUIET_MS, watch } from "./watch.js";
 import { spin } from "./wheel.js";
@@ -72,7 +74,7 @@ function run(argv: string[]): number {
       return s.rolledBack ? 1 : 0;
     }
     case "undo": {
-      const { message, code } = undoLast(root);
+      const { message, code } = withLock(root, () => undoLast(root));
       console.log(message);
       return code;
     }
@@ -127,6 +129,8 @@ function main(argv: string[]): number {
     return run(argv);
   } catch (e) {
     if (e instanceof RefusedError) console.error(`Refused: ${e.message}`);
+    else if (e instanceof LockedError) console.error(`Busy: ${e.message}. Try again when it finishes.`);
+    else if (e instanceof StateError) console.error(`Broken state: ${e.message}`);
     else if (e instanceof InputError || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")) console.error(`${(e as Error).message}\n${USAGE}`);
     else throw e;
     return 2;

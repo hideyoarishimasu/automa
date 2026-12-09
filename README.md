@@ -62,6 +62,8 @@ Watch mode waits for 5 quiet seconds after new files land, then spins with `--au
 
 Archiving is off by default. Set `"archiveAfterDays": 180` in `.mahoraga/rules.json` and sorted files untouched that long move to `Archive/<folder>/`.
 
+Only one spin runs per folder at a time (`.mahoraga/lock`); a lock left by a crashed run is taken over. If a move fails partway, every earlier move in that spin is put back. A broken state file stops the tool with a clear message instead of a crash.
+
 The tool refuses system folders, the home folder root and any folder holding `.git`.
 
 ## Supply chain

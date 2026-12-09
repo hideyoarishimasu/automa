@@ -2,7 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { writeJson } from "./fsutil.js";
-import { spinsDir } from "./undo.js";
+import { rollback, spinsDir } from "./undo.js";
 import type { SpinLog, SpinState } from "./types.js";
 
 export function act(s: SpinState): SpinState {
@@ -25,11 +25,19 @@ export function act(s: SpinState): SpinState {
   let moved = 0;
   for (const a of s.actions) {
     if (moved === crashAfter) process.exit(99);
-    const dst = path.join(s.root, a.to);
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    if (fs.existsSync(dst)) throw new Error(`refusing to overwrite ${a.to}`);
-    fs.renameSync(path.join(s.root, a.from), dst);
-    moved++;
+    try {
+      const dst = path.join(s.root, a.to);
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      if (fs.existsSync(dst)) throw new Error(`${a.to} already exists, refusing to overwrite`);
+      fs.renameSync(path.join(s.root, a.from), dst);
+      moved++;
+    } catch (e) {
+      // Something changed under us (or the disk refused). Put back what we moved and stop.
+      const problems = [`move failed: ${a.from} (${(e as Error).message})`];
+      problems.push(...rollback(s.root, log).map((f) => `could not restore: ${f}`));
+      fs.renameSync(logPath, logPath.replace(/\.json$/, ".rolledback"));
+      return { ...s, problems, rolledBack: true };
+    }
   }
   return { ...s, logPath };
 }

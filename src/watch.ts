@@ -1,6 +1,7 @@
 /** Watch mode: spin when new files land at the top of the folder. Unattended, so only trusted rules act. */
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { LockedError } from "./lock.js";
 import { spin } from "./wheel.js";
 import type { Mode, SpinState } from "./types.js";
 
@@ -41,7 +42,8 @@ export function watch(root: string, opts: WatchOptions = {}): Watcher {
     try {
       opts.onSpin?.(spin(root, mode));
     } catch (e) {
-      opts.onError?.(e);
+      if (e instanceof LockedError) schedule(); // Another spin is running: try again after it.
+      else opts.onError?.(e);
     }
   };
   const schedule = (): void => {

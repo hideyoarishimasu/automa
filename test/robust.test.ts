@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { act } from "../src/act.js";
+import { StateError } from "../src/fsutil.js";
+import { acquire, LockedError } from "../src/lock.js";
+import { plan } from "../src/plan.js";
+import { reason } from "../src/reason.js";
+import { retrieve } from "../src/retrieve.js";
+import { understand } from "../src/understand.js";
+import { spin } from "../src/wheel.js";
+import { snapshot, tmpFolder } from "./helpers.js";
+
+const CLI = path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/cli.js");
+
+test("a move that fails partway rolls the whole spin back", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "a", "b.txt": "b", "c.txt": "c" });
+  const before = snapshot(dir);
+  const planned = reason(retrieve(plan(understand(dir, "apply"))));
+  // Something else creates the second target after we planned.
+  fs.mkdirSync(path.join(dir, "Documents"));
+  fs.writeFileSync(path.join(dir, "Documents/b.txt"), "someone else's");
+  const s = act(planned);
+  assert.equal(s.rolledBack, true);
+  assert.match(s.problems[0] ?? "", /move failed: b\.txt .*already exists/);
+  assert.deepEqual(snapshot(dir), { ...before, "Documents/b.txt": "someone else's" });
+  assert.ok(fs.readdirSync(path.join(dir, ".mahoraga/spins")).every((f) => f.endsWith(".rolledback")));
+});
+
+test("only one spin at a time; a lock from a dead process is taken over", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "a" });
+  const release = acquire(dir);
+  assert.throws(() => acquire(dir), LockedError, "second holder in the same folder is refused");
+  release();
+  // Simulate a crashed run: lock owned by a process that no longer exists.
+  const dead = spawnSync(process.execPath, ["-e", "process.stdout.write(String(process.pid))"]).stdout.toString();
+  fs.writeFileSync(path.join(dir, ".mahoraga/lock"), JSON.stringify({ pid: Number(dead) }));
+  assert.equal(spin(dir, "apply").actions.length, 1);
+  assert.ok(!fs.existsSync(path.join(dir, ".mahoraga/lock")), "lock released after the spin");
+});
+
+test("CLI says Busy (exit 2) while another process holds the lock", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "a" });
+  fs.mkdirSync(path.join(dir, ".mahoraga"));
+  fs.writeFileSync(path.join(dir, ".mahoraga/lock"), JSON.stringify({ pid: process.pid === 1 ? 2 : 1 }));
+  const r = spawnSync(process.execPath, [CLI, "spin", dir, "--apply"]);
+  // pid 1 always exists (init); if we can't signal it, EPERM still counts as alive.
+  assert.equal(r.status, 2);
+  assert.match(r.stderr.toString(), /Busy/);
+  assert.ok(fs.existsSync(path.join(dir, "a.txt")));
+});
+
+test("a broken state file gives a clear error, not a crash", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "a", ".mahoraga/memory.json": "{ not json" });
+  assert.throws(() => spin(dir, "dry"), StateError);
+  const r = spawnSync(process.execPath, [CLI, "spin", dir]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr.toString(), /Broken state: can't read .*memory\.json/);
+});
