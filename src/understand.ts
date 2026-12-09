@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { readJson, stamp } from "./fsutil.js";
+import { checkRules, type RawRules } from "./rules.js";
 import { STATE_DIR, type Memory, type Mode, type Rules, type SpinState } from "./types.js";
 
 // GUESS: starter rules. Edit <folder>/.mahoraga/rules.json; the wheel suggests new ones over time.
@@ -39,7 +40,8 @@ export function loadMemory(root: string): Memory {
 }
 
 export function loadRules(root: string): Rules {
-  const r = readJson<Partial<Rules>>(path.join(root, STATE_DIR, "rules.json"), DEFAULT_RULES);
+  const file = path.join(root, STATE_DIR, "rules.json");
+  const r = checkRules(file, readJson<RawRules>(file, DEFAULT_RULES));
   return {
     version: 1,
     folders: r.folders ?? DEFAULT_RULES.folders,

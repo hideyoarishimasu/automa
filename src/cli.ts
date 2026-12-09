@@ -15,6 +15,7 @@
  * mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]   print the line to add
  * Exit codes: 0 success, 1 validation problem, 2 bad input.
  */
+import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -46,7 +47,20 @@ function need(v: string | undefined, what: string): string {
   return v;
 }
 
+function version(): string {
+  const pkg = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version?: string };
+  return pkg.version ?? "unknown";
+}
+
 function run(argv: string[]): number {
+  if (argv[0] === "--version" || argv[0] === "-v") {
+    console.log(`mahoraga ${version()}`);
+    return 0;
+  }
+  if (argv.length === 0 || argv[0] === "help" || argv[0] === "--help" || argv[0] === "-h") {
+    console.log(USAGE);
+    return 0;
+  }
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,

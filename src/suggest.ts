@@ -3,6 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { writeJson } from "./fsutil.js";
 import { loadSuggestionsFile } from "./learn.js";
+import { folderNameProblem } from "./rules.js";
 import { PROMOTE_AFTER, trustOf } from "./trust.js";
 import { loadMemory, loadRules } from "./understand.js";
 import { ARCHIVE_RULE, DUPLICATES_RULE, QUARANTINE_DIR, ruleFolders, STATE_DIR, type Suggestion, type Suggestions, type Tier } from "./types.js";
@@ -29,7 +30,8 @@ export function approve(root: string, id: string, as?: string): string {
   const item = sugs.items.find((i) => i.id === id && i.status === "pending");
   if (!item) throw new InputError(`no pending suggestion "${id}"`);
   const folder = as ?? item.folder;
-  if (!/^[A-Za-z0-9][A-Za-z0-9 _-]*$/.test(folder) || [DUPLICATES_RULE, ARCHIVE_RULE, "Archive", "Other"].includes(folder)) throw new InputError(`bad folder name "${folder}"`);
+  const problem = folderNameProblem(folder);
+  if (problem) throw new InputError(`bad folder name "${folder}": ${problem}`);
   const rules = loadRules(root);
   const memory = loadMemory(root);
   const add = (map: Record<string, string[]>): Record<string, string[]> =>

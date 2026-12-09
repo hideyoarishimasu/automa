@@ -63,6 +63,8 @@ Watch mode waits for 5 quiet seconds after new files land, then spins with `--au
 
 Archiving is off by default. Set `"archiveAfterDays": 180` in `.mahoraga/rules.json` and sorted files untouched that long move to `Archive/<folder>/`.
 
+`rules.json` is checked before every spin. Folder names must be plain names (letters, digits, spaces, `-`, `_`), so a rule can never move files outside your folder. Extensions are tidied (`.PNG` becomes `png`), and a file with the wrong shape stops the tool with a message naming the problem.
+
 Some files are always left alone: OS folder files (`desktop.ini`, `Thumbs.db`), downloads still in progress (`.crdownload`, `.part`, `.download` and similar), and Office or editor lock files (`~$*`, `*.tmp`, `*~`). Add your own patterns with `"ignore": ["*.log"]` in `rules.json` (`*` and `?` wildcards, case-insensitive).
 
 Only one spin runs per folder at a time (`.mahoraga/lock`); a lock left by a crashed run is taken over. If a move fails partway, every earlier move in that spin is put back. A broken state file stops the tool with a clear message instead of a crash.
