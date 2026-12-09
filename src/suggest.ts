@@ -14,9 +14,13 @@ export class InputError extends Error {}
 const sugPath = (root: string): string => path.join(root, STATE_DIR, "suggestions.json");
 const loadSuggestions = (root: string): Suggestions => loadSuggestionsFile(sugPath(root));
 
-const describe = (i: Suggestion): string => i.kind === "ext"
-  ? `put .${i.value} files in ${i.folder}/ (seen ${i.seen} times in Other)`
-  : `put files with "${i.value}" in the name in ${i.folder}/ (seen in ${i.seen} file names)`;
+const describe = (i: Suggestion): string => {
+  const why = i.id.includes("-to-") ? `you moved ${i.seen} such files there yourself`
+    : i.kind === "ext" ? `seen ${i.seen} times in Other` : `seen in ${i.seen} file names`;
+  return i.kind === "ext"
+    ? `put .${i.value} files in ${i.folder}/ (${why})`
+    : `put files with "${i.value}" in the name in ${i.folder}/ (${why})`;
+};
 
 export function listSuggestions(root: string): string {
   const pending = loadSuggestions(root).items.filter((i) => i.status === "pending");
@@ -39,7 +43,9 @@ export function approve(root: string, id: string, as?: string): string {
     ({ ...map, [folder]: [...new Set([...(map[folder] ?? []), item.value])] });
   const { [item.value]: _t, ...unknownTypes } = memory.unknownTypes;
   const { [item.value]: _w, ...nameWords } = memory.nameWords;
-  const next = item.kind === "ext" ? { ...rules, folders: add(rules.folders) } : { ...rules, names: add(rules.names) };
+  // An extension belongs to one folder: take it out of any other.
+  const withoutExt = Object.fromEntries(Object.entries(rules.folders).map(([f, exts]) => [f, f === folder ? exts : exts.filter((e) => e !== item.value)]));
+  const next = item.kind === "ext" ? { ...rules, folders: add(withoutExt) } : { ...rules, names: add(rules.names) };
   const nextMemory = item.kind === "ext" ? { ...memory, unknownTypes } : { ...memory, nameWords };
   fs.mkdirSync(path.join(root, STATE_DIR), { recursive: true });
   writeJson(path.join(root, STATE_DIR, "rules.json"), next);

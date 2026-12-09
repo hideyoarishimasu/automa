@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { readJson, writeJson } from "./fsutil.js";
 import { folderFor, nameWords } from "./reason.js";
 import { HASH_CACHE_FILE } from "./retrieve.js";
-import { recordClean, ruleOf } from "./trust.js";
+import { recordClean, recordUndo, ruleOf } from "./trust.js";
 import { OTHER, STATE_DIR, type HashCache, type Memory, type Rules, type SpinState, type Suggestion, type Suggestions } from "./types.js";
 
 // GUESS: a type seen 3 times in Other is worth a rule.
@@ -36,8 +36,18 @@ export function updateMemory(memory: Memory, s: SpinState): Memory {
     if (ext && folderFor(f, s.rules.folders, s.rules.names) === OTHER) unknownTypes[ext] = (unknownTypes[ext] ?? 0) + 1;
     for (const w of countableWords(f, s.rules)) words[w] = (words[w] ?? 0) + 1;
   }
+  // Your corrections: what kind of file you moved, and where to.
+  const corrections = { ...memory.corrections };
+  for (const c of s.corrections) {
+    const to = c.to.split("/")[0] ?? "";
+    const ext = path.extname(c.to).slice(1).toLowerCase();
+    const keys = [...(ext ? [`ext:${ext}>${to}`] : []), ...countableWords(c.to, s.rules).map((w) => `word:${w}>${to}`)];
+    for (const k of keys) corrections[k] = (corrections[k] ?? 0) + 1;
+  }
   const used = new Set(s.actions.map(ruleOf));
-  return recordClean({ ...memory, spins: memory.spins + 1, unknownTypes, nameWords: words }, used);
+  const next = recordClean({ ...memory, spins: memory.spins + 1, unknownTypes, nameWords: words, corrections }, used);
+  // A rule you had to correct loses its trust.
+  return recordUndo(next, new Set(s.corrections.map((c) => c.from.split("/")[0] ?? "")));
 }
 
 const title = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
@@ -51,7 +61,17 @@ export function newSuggestions(memory: Memory, pending: Suggestions): Suggestion
   const name = Object.entries(memory.nameWords)
     .filter(([, n]) => n >= SUGGEST_NAME_AFTER)
     .map(([value, seen]): Suggestion => ({ id: `name-${value}`, kind: "name", value, folder: title(value), seen, status: "pending" }));
-  return [...ext, ...name].filter((x) => !known.has(x.id)).sort((a, b) => a.id.localeCompare(b.id));
+  const fixes = Object.entries(memory.corrections)
+    .filter(([, n]) => n >= SUGGEST_AFTER)
+    .map(([key, seen]): Suggestion => {
+      const [, kind = "", value = "", folder = ""] = /^(ext|word):(.+)>(.+)$/.exec(key) ?? [];
+      const slug = folder.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      return kind === "ext"
+        ? { id: `ext-${value}-to-${slug}`, kind: "ext", value, folder, seen, status: "pending" }
+        : { id: `name-${value}-to-${slug}`, kind: "name", value, folder, seen, status: "pending" };
+    })
+    .filter((x) => x.folder !== "");
+  return [...ext, ...name, ...fixes].filter((x) => !known.has(x.id)).sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /** Older suggestion files used `ext` and had no kind. */

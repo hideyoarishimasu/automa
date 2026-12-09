@@ -28,11 +28,11 @@ export const DEFAULT_RULES: Rules = {
   archiveAfterDays: null,
 };
 
-export const EMPTY_MEMORY: Memory = { version: 1, spins: 0, unknownTypes: {}, nameWords: {}, trust: {} };
+export const EMPTY_MEMORY: Memory = { version: 1, spins: 0, unknownTypes: {}, nameWords: {}, corrections: {}, trust: {} };
 
 /** Fills fields added after a file was first written. */
 export function migrateMemory(m: Partial<Memory>): Memory {
-  return { version: 1, spins: m.spins ?? 0, unknownTypes: m.unknownTypes ?? {}, nameWords: m.nameWords ?? {}, trust: m.trust ?? {} };
+  return { version: 1, spins: m.spins ?? 0, unknownTypes: m.unknownTypes ?? {}, nameWords: m.nameWords ?? {}, corrections: m.corrections ?? {}, trust: m.trust ?? {} };
 }
 
 export function loadMemory(root: string): Memory {
@@ -92,6 +92,7 @@ export function understand(root: string, mode: Mode, now: Date = new Date()): Sp
     deferred: 0,
     fingerprints: {},
     existing: {},
+    corrections: [],
     hashCache: { version: 1, files: {} },
     actions: [],
     held: [],

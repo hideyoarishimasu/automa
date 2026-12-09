@@ -59,6 +59,10 @@ Duplicates (same content hash) are never deleted. The shortest-named copy stays;
 
 Words match whole words, with a plural "s" also allowed. The Learn step counts words that keep appearing in file names (4+ letters, skipping noise such as "copy" or "final"), and after 5 files it suggests a name rule (`name-<word>`). A `rules.json` written before name rules existed gets none added.
 
+## Learning from your corrections
+
+If you move a file the wheel sorted into a different folder (say `Documents/tax-return.pdf` to `Taxes/`), the next applied spin notices. The file is matched by its file id and size, so this needs no extra reading. The rule that placed it drops back to the ask tier. After 3 alike corrections, the wheel suggests a fix such as `name-return-to-taxes` or `ext-pdf-to-taxes`. Approving an extension fix moves that extension out of its old folder.
+
 After you approve a rule, files of that type already in `Other/` move to the new folder on the next spin.
 
 Watch mode waits for 5 quiet seconds after new files land, then spins with `--auto`, so only trusted rules act. It never uses `--apply`.

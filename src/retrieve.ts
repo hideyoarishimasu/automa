@@ -3,7 +3,8 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fingerprint, readJson } from "./fsutil.js";
 import { makeIgnore } from "./ignore.js";
-import { OTHER, ruleFolders, STATE_DIR, type HashCache, type HashEntry, type SpinState } from "./types.js";
+import { folderNameProblem } from "./rules.js";
+import { OTHER, ruleFolders, STATE_DIR, type Correction, type HashCache, type HashEntry, type SpinState } from "./types.js";
 
 /** Files directly inside each rule folder (and Other). These are what earlier spins sorted. */
 export function organizedFiles(root: string, folders: string[], skip: (name: string) => boolean = () => false): string[] {
@@ -19,6 +20,13 @@ export function organizedFiles(root: string, folders: string[], skip: (name: str
 }
 
 export const HASH_CACHE_FILE = "hashes.json";
+
+/** Top-level folders with safe names, other than Archive. */
+export function ownFolders(root: string): string[] {
+  return fs.readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && folderNameProblem(d.name) === null)
+    .map((d) => d.name);
+}
 
 export function loadHashCache(root: string): HashCache {
   const c = readJson<Partial<HashCache>>(path.join(root, STATE_DIR, HASH_CACHE_FILE), { version: 1, files: {} });
@@ -40,9 +48,13 @@ export function retrieve(s: SpinState): SpinState {
   // Only organized files whose size matches a batch file can be duplicates.
   const existing: Record<string, string> = {};
   const picks = new Set([...s.archivePicks, ...s.resortPicks]);
+  const byId = new Map<string, string>(); // "ino:size" -> current path, to spot files you moved
+  const seen = new Set<string>();
   for (const rel of organizedFiles(s.root, ruleFolders(s.rules), makeIgnore(s.rules.ignore))) {
     const p = path.join(s.root, rel);
     const st = fs.statSync(p);
+    if (st.ino) byId.set(`${st.ino}:${st.size}`, rel);
+    seen.add(rel);
     const hit = old[rel];
     let entry = hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs && hit.ino === st.ino ? hit : undefined;
     if (picks.has(rel)) continue; // Leaving its folder this spin, so it can't be the copy we keep.
@@ -55,5 +67,20 @@ export function retrieve(s: SpinState): SpinState {
     cache[rel] = entry;
     existing[rel] = entry.hash;
   }
-  return { ...s, fingerprints, existing, hashCache: { version: 1, files: cache } };
+  // Folders you made yourself count too: moving a file into "Taxes/" is the clearest correction.
+  for (const rel of organizedFiles(s.root, ownFolders(s.root), makeIgnore(s.rules.ignore))) {
+    if (seen.has(rel)) continue;
+    const st = fs.statSync(path.join(s.root, rel));
+    if (st.ino) byId.set(`${st.ino}:${st.size}`, rel);
+  }
+  // A file the wheel knew at one sorted path that now sits, unchanged, in another sorted folder: you moved it.
+  const corrections: Correction[] = [];
+  for (const [rel, e] of Object.entries(old)) {
+    if (!e.ino || fs.existsSync(path.join(s.root, rel))) continue;
+    const now = byId.get(`${e.ino}:${e.size}`);
+    if (now === undefined) continue;
+    cache[now] ??= e; // Same file, same content: keep its hash under the new path.
+    if (now.split("/")[0] !== rel.split("/")[0]) corrections.push({ from: rel, to: now });
+  }
+  return { ...s, fingerprints, existing, corrections, hashCache: { version: 1, files: cache } };
 }

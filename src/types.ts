@@ -35,6 +35,8 @@ export interface Memory {
   unknownTypes: Record<string, number>;
   /** Word in sorted file names -> how many files had it (feeds name-rule suggestions). */
   nameWords: Record<string, number>;
+  /** "ext:png>Screenshots" or "word:return>Taxes" -> times you moved such a file there yourself. */
+  corrections: Record<string, number>;
   /** Rule name -> trust. Missing means a new rule: ask, 0 clean spins. */
   trust: Record<string, Trust>;
 }
@@ -89,6 +91,13 @@ export interface HashCache {
   files: Record<string, HashEntry>;
 }
 
+export interface Correction {
+  /** Where the wheel had put it, e.g. "Documents/tax-return.pdf". */
+  from: string;
+  /** Where you moved it, e.g. "Taxes/tax-return.pdf". */
+  to: string;
+}
+
 export interface SpinState {
   root: string;
   mode: Mode;
@@ -108,6 +117,8 @@ export interface SpinState {
   /** Files left for later spins. */
   deferred: number;
   fingerprints: Record<string, string>;
+  /** Files the wheel sorted that you have since moved to another sorted folder. */
+  corrections: Correction[];
   /** Hash cache as it should be saved after this spin (Learn writes it). */
   hashCache: HashCache;
   /** Already-organized files (relative path -> fingerprint) that might match the batch. */
