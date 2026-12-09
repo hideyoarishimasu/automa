@@ -57,7 +57,7 @@ export function reason(s: SpinState, exists: (rel: string) => boolean = (rel) =>
       continue;
     }
     // Case-insensitive "taken" set so Notes.TXT and notes.txt never collide on macOS/Windows.
-    const to = freeName(path.join(folderFor(f, s.rules.folders), cleanName(f)), taken, exists);
+    const to = freeName(path.join(folderFor(f, s.rules.folders), cleanName(path.basename(f))), taken, exists);
     taken.add(to.toLowerCase());
     if (fp !== undefined) keeperByHash.set(fp, to);
     planned.set(f, { from: f, to, kind: "move" });

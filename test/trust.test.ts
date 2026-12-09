@@ -66,8 +66,20 @@ test("approve turns a suggestion into a rule; reject hides it", (t) => {
   add(dir, "d.xyz");
   add(dir, "d.qqq");
   const s2 = spin(dir, "apply");
-  assert.deepEqual(s2.actions.map((a) => a.to), ["Other/d.qqq", "Models/d.xyz"]);
+  assert.deepEqual(s2.actions.map((a) => a.to), ["Other/d.qqq", "Models/d.xyz", "Models/a.xyz", "Models/b.xyz", "Models/c.xyz"]);
   assert.deepEqual(s2.newSuggestions, [], "rejected type is not suggested again");
   assert.throws(() => approve(dir, "ext-xyz"));
   assert.match(status(dir), /Models: ask \(4 clean spins to act\)/);
+});
+
+test("approving a rule re-sorts files already sitting in Other", (t) => {
+  const dir = tmpFolder(t, { "a.xyz": "1", "b.xyz": "2", "c.xyz": "3" });
+  spin(dir, "apply");
+  assert.ok(fs.existsSync(path.join(dir, "Other/a.xyz")));
+  approve(dir, "ext-xyz", "Models");
+  const s = spin(dir, "apply");
+  assert.deepEqual(s.actions.map((a) => [a.from, a.to, a.kind]), [
+    ["Other/a.xyz", "Models/a.xyz", "move"], ["Other/b.xyz", "Models/b.xyz", "move"], ["Other/c.xyz", "Models/c.xyz", "move"],
+  ]);
+  assert.deepEqual(fs.readdirSync(path.join(dir, "Other")), []);
 });

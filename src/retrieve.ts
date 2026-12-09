@@ -27,7 +27,7 @@ export function retrieve(s: SpinState): SpinState {
   }
   // Only hash organized files whose size matches a batch file: a different size can't be a duplicate.
   const existing: Record<string, string> = {};
-  const picks = new Set(s.archivePicks);
+  const picks = new Set([...s.archivePicks, ...s.resortPicks]);
   for (const rel of organizedFiles(s.root, Object.keys(s.rules.folders))) {
     if (picks.has(rel)) continue; // Leaving its folder this spin, so it can't be the copy we keep.
     const p = path.join(s.root, rel);

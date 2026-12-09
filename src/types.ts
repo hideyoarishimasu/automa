@@ -77,6 +77,8 @@ export interface SpinState {
   memory: Memory;
   /** Files picked for this spin (relative names). */
   batch: string[];
+  /** Files in Other/ that a rule now covers, e.g. after you approve one (subset of batch). */
+  resortPicks: string[];
   /** Sorted files old enough to archive (subset of batch). */
   archivePicks: string[];
   /** When the spin started, in ms. */

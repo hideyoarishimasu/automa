@@ -77,6 +77,7 @@ export function understand(root: string, mode: Mode, now: Date = new Date()): Sp
     memory: loadMemory(root),
     batch: [],
     archivePicks: [],
+    resortPicks: [],
     deferred: 0,
     fingerprints: {},
     existing: {},
