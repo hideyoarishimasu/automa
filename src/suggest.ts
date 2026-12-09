@@ -2,6 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { writeJson } from "./fsutil.js";
+import { spinHistory } from "./history.js";
 import { loadSuggestionsFile } from "./learn.js";
 import { folderNameProblem } from "./rules.js";
 import { PROMOTE_AFTER, trustOf } from "./trust.js";
@@ -82,8 +83,10 @@ export function status(root: string): string {
     const next = t.tier === "ask" ? ` (${Math.max(0, PROMOTE_AFTER - t.cleanSpins)} clean spins to act)` : "";
     return `- ${name}: ${t.tier}${next}${detail}`;
   };
+  const last = spinHistory(root)[0];
   return [
     `Spins so far: ${memory.spins}`,
+    `Last applied spin: ${last ? `${last.id} (${last.status})` : "none yet"}`,
     `Suggestions waiting: ${pending}`,
     `Files in quarantine: ${quarantined}`,
     "", "Rules and trust tiers:",

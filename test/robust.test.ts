@@ -74,3 +74,17 @@ test("undo leaves a new file at the old path alone and says where ours went", (t
   assert.equal(fs.readFileSync(path.join(dir, "a.txt"), "utf8"), "a new one");
   assert.equal(fs.readFileSync(path.join(dir, "Documents/a.txt"), "utf8"), "ours");
 });
+
+test("undo skips log entries that point outside the folder", (t) => {
+  const outer = tmpFolder(t, { "victim.txt": "keep me here" });
+  const dir = path.join(outer, "inside");
+  fs.mkdirSync(path.join(dir, ".mahoraga/spins"), { recursive: true });
+  fs.writeFileSync(path.join(dir, "x.txt"), "x");
+  const log = { version: 1, actions: [{ from: "../victim-moved.txt", to: "../victim.txt", kind: "move" }], fingerprints: {}, createdDirs: ["../"] };
+  fs.writeFileSync(path.join(dir, ".mahoraga/spins/20260101-000000-000.json"), JSON.stringify(log));
+  const r = undoLast(dir);
+  assert.equal(r.code, 1);
+  assert.match(r.message, /points outside the folder/);
+  assert.equal(fs.readFileSync(path.join(outer, "victim.txt"), "utf8"), "keep me here");
+  assert.ok(!fs.existsSync(path.join(outer, "victim-moved.txt")));
+});

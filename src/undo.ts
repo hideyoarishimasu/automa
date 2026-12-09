@@ -6,10 +6,21 @@ import { recordUndo, ruleOf } from "./trust.js";
 import { loadMemory } from "./understand.js";
 import { STATE_DIR, type SpinLog } from "./types.js";
 
+/** True if rel stays inside root (no "..", no absolute path). Guards against a damaged or edited log. */
+export function insideRoot(root: string, rel: string): boolean {
+  const full = path.resolve(root, rel);
+  const r = path.relative(path.resolve(root), full);
+  return r !== "" && !r.startsWith("..") && !path.isAbsolute(r);
+}
+
 /** Moves files back. Returns paths it could not restore. */
 export function rollback(root: string, log: SpinLog): string[] {
   const stuck: string[] = [];
   for (const a of [...log.actions].reverse()) {
+    if (!insideRoot(root, a.from) || !insideRoot(root, a.to)) {
+      stuck.push(`${a.from} (log entry points outside the folder; skipped)`);
+      continue;
+    }
     const moved = path.join(root, a.to);
     const original = path.join(root, a.from);
     const hasMoved = fs.existsSync(moved);
@@ -21,6 +32,7 @@ export function rollback(root: string, log: SpinLog): string[] {
     // Only the original exists: it was never moved (e.g. a crash mid-spin). Nothing to do.
   }
   for (const d of [...log.createdDirs].reverse()) {
+    if (!insideRoot(root, d)) continue;
     const dir = path.join(root, d);
     if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
   }

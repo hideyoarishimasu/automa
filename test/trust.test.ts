@@ -83,3 +83,10 @@ test("approving a rule re-sorts files already sitting in Other", (t) => {
   ]);
   assert.deepEqual(fs.readdirSync(path.join(dir, "Other")), []);
 });
+
+test("status shows the last applied spin", (t) => {
+  const dir = tmpFolder(t, { "a.txt": "a" });
+  assert.match(status(dir), /Last applied spin: none yet/);
+  const s = spin(dir, "apply");
+  assert.match(status(dir), new RegExp(`Last applied spin: ${s.id} \\(applied\\)`));
+});
