@@ -3,8 +3,9 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { readJson, writeJson } from "./fsutil.js";
 import { folderFor, nameWords } from "./reason.js";
+import { HASH_CACHE_FILE } from "./retrieve.js";
 import { recordClean, ruleOf } from "./trust.js";
-import { OTHER, STATE_DIR, type Memory, type Rules, type SpinState, type Suggestion, type Suggestions } from "./types.js";
+import { OTHER, STATE_DIR, type HashCache, type Memory, type Rules, type SpinState, type Suggestion, type Suggestions } from "./types.js";
 
 // GUESS: a type seen 3 times in Other is worth a rule.
 export const SUGGEST_AFTER = 3;
@@ -67,6 +68,19 @@ export function loadSuggestionsFile(p: string): Suggestions {
   return { version: 1, items };
 }
 
+/** The cache plus the files this spin moved into sorted folders (their hashes were just checked by Validate). */
+export function rememberMoved(s: SpinState): HashCache {
+  const files = { ...s.hashCache.files };
+  for (const a of s.actions) {
+    delete files[a.from];
+    const hash = s.fingerprints[a.from];
+    if (a.kind !== "move" || hash === undefined) continue;
+    const st = fs.statSync(path.join(s.root, a.to));
+    files[a.to] = { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, hash };
+  }
+  return { version: 1, files };
+}
+
 export function learn(s: SpinState): SpinState {
   if (!s.apply || s.rolledBack) return s;
   const dir = path.join(s.root, STATE_DIR);
@@ -74,6 +88,7 @@ export function learn(s: SpinState): SpinState {
   const memory = updateMemory(s.memory, s);
   writeJson(path.join(dir, "memory.json"), memory);
   if (!fs.existsSync(path.join(dir, "rules.json"))) writeJson(path.join(dir, "rules.json"), s.rules);
+  writeJson(path.join(dir, HASH_CACHE_FILE), rememberMoved(s));
   const sugPath = path.join(dir, "suggestions.json");
   const pending = loadSuggestionsFile(sugPath);
   const fresh = newSuggestions(memory, pending);

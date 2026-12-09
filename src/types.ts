@@ -76,6 +76,19 @@ export interface SpinLog {
 /** dry: plan only. apply: you approve the whole plan. auto: unattended, only trusted rules act. */
 export type Mode = "dry" | "apply" | "auto";
 
+/** Remembered hashes of sorted files, so big folders aren't re-read every spin. */
+export interface HashEntry {
+  size: number;
+  mtimeMs: number;
+  ino: number;
+  hash: string;
+}
+
+export interface HashCache {
+  version: 1;
+  files: Record<string, HashEntry>;
+}
+
 export interface SpinState {
   root: string;
   mode: Mode;
@@ -95,6 +108,8 @@ export interface SpinState {
   /** Files left for later spins. */
   deferred: number;
   fingerprints: Record<string, string>;
+  /** Hash cache as it should be saved after this spin (Learn writes it). */
+  hashCache: HashCache;
   /** Already-organized files (relative path -> fingerprint) that might match the batch. */
   existing: Record<string, string>;
   actions: Action[];

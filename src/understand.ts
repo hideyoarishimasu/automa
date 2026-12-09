@@ -92,6 +92,7 @@ export function understand(root: string, mode: Mode, now: Date = new Date()): Sp
     deferred: 0,
     fingerprints: {},
     existing: {},
+    hashCache: { version: 1, files: {} },
     actions: [],
     held: [],
     logPath: null,
