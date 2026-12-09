@@ -11,7 +11,7 @@ export function act(s: SpinState): SpinState {
   // Every folder this spin will create, parents first, so undo can remove them deepest first.
   const missing = new Set<string>();
   for (const a of s.actions) {
-    for (let d = path.dirname(a.to); d !== "."; d = path.dirname(d)) {
+    for (let d = path.posix.dirname(a.to); d !== "."; d = path.posix.dirname(d)) {
       if (!fs.existsSync(path.join(s.root, d))) missing.add(d);
     }
   }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "node:test";
@@ -45,10 +45,12 @@ test("only one spin at a time; a lock from a dead process is taken over", (t) =>
 
 test("CLI says Busy (exit 2) while another process holds the lock", (t) => {
   const dir = tmpFolder(t, { "a.txt": "a" });
+  // A real, live process that holds the lock.
+  const holder = spawn(process.execPath, ["-e", "setTimeout(() => {}, 30000)"]);
+  t.after(() => holder.kill());
   fs.mkdirSync(path.join(dir, ".mahoraga"));
-  fs.writeFileSync(path.join(dir, ".mahoraga/lock"), JSON.stringify({ pid: process.pid === 1 ? 2 : 1 }));
+  fs.writeFileSync(path.join(dir, ".mahoraga/lock"), JSON.stringify({ pid: holder.pid }));
   const r = spawnSync(process.execPath, [CLI, "spin", dir, "--apply"]);
-  // pid 1 always exists (init); if we can't signal it, EPERM still counts as alive.
   assert.equal(r.status, 2);
   assert.match(r.stderr.toString(), /Busy/);
   assert.ok(fs.existsSync(path.join(dir, "a.txt")));

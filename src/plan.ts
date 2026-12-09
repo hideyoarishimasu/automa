@@ -23,7 +23,7 @@ export function resortable(s: SpinState): string[] {
     .filter((rel) => folderFor(rel, s.rules.folders, s.rules.names) !== OTHER);
   const claimed = organizedFiles(s.root, ruleFolders(s.rules), makeIgnore(s.rules.ignore)).filter((rel) => {
     const target = nameRuleFor(rel, s.rules.names);
-    return target !== undefined && target !== rel.split(path.sep)[0];
+    return target !== undefined && target !== rel.split("/")[0];
   });
   return [...new Set([...inOther, ...claimed])].sort();
 }

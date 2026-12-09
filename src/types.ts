@@ -109,6 +109,8 @@ export interface SpinState {
 
 export const STATE_DIR = ".mahoraga";
 
+/** Paths inside the folder (in plans, logs and reports) always use "/", on every OS. Node accepts "/" on Windows too. */
+
 /** Every folder the rules sort into (extension and name rules). */
 export function ruleFolders(rules: Rules): string[] {
   return [...new Set([...Object.keys(rules.folders), ...Object.keys(rules.names)])];

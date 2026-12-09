@@ -17,7 +17,7 @@ export function cleanName(name: string): string {
 
 /** Lowercase words in a file name (without its folder and extension). */
 export function nameWords(name: string): string[] {
-  const base = path.basename(name, path.extname(name));
+  const base = path.posix.basename(name, path.extname(name));
   // Drop accents first, so "résumé" is one word, "resume".
   return base.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 }
@@ -42,9 +42,9 @@ export function folderFor(name: string, folders: Record<string, string[]>, names
 /** Adds -1, -2 ... until the name is free on disk and in this plan. */
 export function freeName(rel: string, taken: Set<string>, exists: (rel: string) => boolean): string {
   if (!taken.has(rel.toLowerCase()) && !exists(rel)) return rel;
-  const { dir, name, ext } = path.parse(rel);
+  const { dir, name, ext } = path.posix.parse(rel);
   for (let i = 1; ; i++) {
-    const cand = path.join(dir, `${name}-${i}${ext}`);
+    const cand = path.posix.join(dir, `${name}-${i}${ext}`);
     if (!taken.has(cand.toLowerCase()) && !exists(cand)) return cand;
   }
 }
@@ -64,7 +64,7 @@ export function reason(s: SpinState, exists: (rel: string) => boolean = (rel) =>
   const picks = new Set(s.archivePicks);
   for (const f of s.archivePicks) {
     // Old sorted file: keep its folder and name under Archive/.
-    const to = freeName(path.join(ARCHIVE_DIR, f), taken, exists);
+    const to = freeName(path.posix.join(ARCHIVE_DIR, f), taken, exists);
     taken.add(to.toLowerCase());
     planned.set(f, { from: f, to, kind: "archive" });
   }
@@ -75,14 +75,14 @@ export function reason(s: SpinState, exists: (rel: string) => boolean = (rel) =>
       continue;
     }
     // Case-insensitive "taken" set so Notes.TXT and notes.txt never collide on macOS/Windows.
-    const to = freeName(path.join(folderFor(f, s.rules.folders, s.rules.names), cleanName(path.basename(f))), taken, exists);
+    const to = freeName(path.posix.join(folderFor(f, s.rules.folders, s.rules.names), cleanName(path.posix.basename(f))), taken, exists);
     taken.add(to.toLowerCase());
     if (fp !== undefined) keeperByHash.set(fp, to);
     planned.set(f, { from: f, to, kind: "move" });
   }
   for (const f of dupes) {
     // Duplicate: park it in quarantine (never delete), under its original name.
-    const to = freeName(path.join(QUARANTINE_DIR, s.id, f), taken, exists);
+    const to = freeName(path.posix.join(QUARANTINE_DIR, s.id, f), taken, exists);
     taken.add(to.toLowerCase());
     planned.set(f, { from: f, to, kind: "quarantine", dupeOf: keeperByHash.get(s.fingerprints[f] ?? "") ?? "?" });
   }

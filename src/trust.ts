@@ -1,5 +1,4 @@
 /** Trust tiers: which rules may act on unattended runs. */
-import * as path from "node:path";
 import { ARCHIVE_RULE, DUPLICATES_RULE, type Action, type Memory, type Trust } from "./types.js";
 
 // GUESS: 5 clean applied spins in a row before a rule acts on its own.
@@ -8,7 +7,7 @@ export const PROMOTE_AFTER = 5;
 export function ruleOf(a: Action): string {
   if (a.kind === "quarantine") return DUPLICATES_RULE;
   if (a.kind === "archive") return ARCHIVE_RULE;
-  return a.to.split(path.sep)[0] ?? a.to;
+  return a.to.split("/")[0] ?? a.to;
 }
 
 export function trustOf(memory: Memory, rule: string): Trust {

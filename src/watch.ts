@@ -22,7 +22,7 @@ export interface Watcher {
 
 /** True if this event is a new loose file worth a spin (not our own moves, folders or hidden files). */
 function isLooseFile(root: string, name: string | null): boolean {
-  if (name === null || name.startsWith(".") || name.includes(path.sep)) return name === null;
+  if (name === null || name.startsWith(".") || /[\\/]/.test(name)) return name === null;
   try {
     return fs.statSync(path.join(root, name)).isFile();
   } catch {

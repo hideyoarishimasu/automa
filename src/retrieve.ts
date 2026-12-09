@@ -12,7 +12,7 @@ export function organizedFiles(root: string, folders: string[], skip: (name: str
     const dir = path.join(root, folder);
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
     for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (e.isFile() && !e.name.startsWith(".") && !skip(e.name)) out.push(path.join(folder, e.name));
+      if (e.isFile() && !e.name.startsWith(".") && !skip(e.name)) out.push(path.posix.join(folder, e.name));
     }
   }
   return out.sort();
