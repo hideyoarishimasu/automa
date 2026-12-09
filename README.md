@@ -2,7 +2,7 @@
 
 One spin of the wheel for a folder: scan, plan moves and renames, apply with an undo log, verify nothing went missing, report, and learn.
 
-Needs Node 24 LTS or newer. No runtime dependencies.
+Needs Node 24 LTS or newer. No runtime dependencies. Tested in CI on Linux and Windows (macOS on demand).
 
     npm ci --ignore-scripts
     npm test                                          # builds, then runs all tests
