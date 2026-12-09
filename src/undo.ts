@@ -1,0 +1,44 @@
+/** Reverses a spin from its log. Shared by `mahoraga undo` and Validate's rollback. */
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { readJson, writeJson } from "./fsutil.js";
+import { recordUndo, ruleOf } from "./trust.js";
+import { loadMemory } from "./understand.js";
+import { STATE_DIR, type SpinLog } from "./types.js";
+
+/** Moves files back. Returns paths it could not restore. */
+export function rollback(root: string, log: SpinLog): string[] {
+  const stuck: string[] = [];
+  for (const a of [...log.actions].reverse()) {
+    const moved = path.join(root, a.to);
+    const original = path.join(root, a.from);
+    if (fs.existsSync(moved) && !fs.existsSync(original)) fs.renameSync(moved, original);
+    else if (!fs.existsSync(original)) stuck.push(a.from); // Neither place: should never happen.
+    // Only the original exists: it was never moved (e.g. a crash mid-spin). Nothing to do.
+  }
+  for (const d of [...log.createdDirs].reverse()) {
+    const dir = path.join(root, d);
+    if (fs.existsSync(dir) && fs.readdirSync(dir).length === 0) fs.rmdirSync(dir);
+  }
+  return stuck;
+}
+
+export function spinsDir(root: string): string {
+  return path.join(root, STATE_DIR, "spins");
+}
+
+/** Undoes the most recent applied spin. Returns a message and exit code. */
+export function undoLast(root: string): { message: string; code: number } {
+  const dir = spinsDir(root);
+  const logs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort() : [];
+  const last = logs.at(-1);
+  if (last === undefined) return { message: "Nothing to undo.", code: 0 };
+  const logPath = path.join(dir, last);
+  const log = readJson<SpinLog>(logPath, { version: 1, actions: [], fingerprints: {}, createdDirs: [] });
+  const stuck = rollback(root, log);
+  fs.renameSync(logPath, logPath.replace(/\.json$/, ".undone"));
+  const memPath = path.join(root, STATE_DIR, "memory.json");
+  if (fs.existsSync(memPath)) writeJson(memPath, recordUndo(loadMemory(root), new Set(log.actions.map(ruleOf))));
+  if (stuck.length) return { message: `Undo finished, but could not find: ${stuck.join(", ")}`, code: 1 };
+  return { message: `Undid ${log.actions.length} actions from ${last}.`, code: 0 };
+}

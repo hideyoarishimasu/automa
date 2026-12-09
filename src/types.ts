@@ -1,0 +1,104 @@
+/** Shared types for one spin of the wheel. */
+
+export interface Rules {
+  version: 1;
+  /** Folder name -> file extensions (lowercase, no dot) that belong there. */
+  folders: Record<string, string[]>;
+  /** How file names are cleaned. Only "kebab" for now. */
+  renameStyle: "kebab";
+  /** Sorted files untouched this many days move to Archive/<folder>/. null turns archiving off. */
+  archiveAfterDays: number | null;
+}
+
+/**
+ * Trust tiers per rule (a rule is a folder name, or "duplicates").
+ * ask: applied only when you run `spin --apply` yourself; unattended `--auto` runs hold it back.
+ * act: applied on `--auto` runs too, and reported.
+ * silent: like act, but the report shows a count instead of each file. Only set by you.
+ */
+export type Tier = "ask" | "act" | "silent";
+
+export interface Trust {
+  tier: Tier;
+  /** Applied spins in a row with no undo. */
+  cleanSpins: number;
+}
+
+export interface Memory {
+  version: 1;
+  spins: number;
+  /** Extension -> how many times it landed in Other. */
+  unknownTypes: Record<string, number>;
+  /** Rule name -> trust. Missing means a new rule: ask, 0 clean spins. */
+  trust: Record<string, Trust>;
+}
+
+export interface Suggestion {
+  id: string;
+  ext: string;
+  folder: string;
+  seen: number;
+  status: "pending" | "rejected";
+}
+
+export interface Suggestions {
+  version: 1;
+  items: Suggestion[];
+}
+
+export interface Action {
+  from: string;
+  to: string;
+  /** move: sort into place. quarantine: park a duplicate. archive: move an old sorted file to Archive/. */
+  kind: "move" | "quarantine" | "archive";
+  /** For quarantine: the file this one duplicates. */
+  dupeOf?: string;
+}
+
+export interface SpinLog {
+  version: 1;
+  actions: Action[];
+  /** Relative path (before the move) -> "size:sha256". */
+  fingerprints: Record<string, string>;
+  /** Folders this spin created, so undo can remove them if left empty. */
+  createdDirs: string[];
+}
+
+/** dry: plan only. apply: you approve the whole plan. auto: unattended, only trusted rules act. */
+export type Mode = "dry" | "apply" | "auto";
+
+export interface SpinState {
+  root: string;
+  mode: Mode;
+  /** True for apply and auto. */
+  apply: boolean;
+  id: string;
+  rules: Rules;
+  memory: Memory;
+  /** Files picked for this spin (relative names). */
+  batch: string[];
+  /** Sorted files old enough to archive (subset of batch). */
+  archivePicks: string[];
+  /** When the spin started, in ms. */
+  startedAt: number;
+  /** Files left for later spins. */
+  deferred: number;
+  fingerprints: Record<string, string>;
+  /** Already-organized files (relative path -> fingerprint) that might match the batch. */
+  existing: Record<string, string>;
+  actions: Action[];
+  /** Actions planned but held back because their rule is still at the ask tier (auto mode). */
+  held: Action[];
+  logPath: string | null;
+  problems: string[];
+  rolledBack: boolean;
+  report: string;
+  newSuggestions: Suggestion[];
+}
+
+export const STATE_DIR = ".mahoraga";
+export const OTHER = "Other";
+export const DUPLICATES_RULE = "duplicates";
+export const ARCHIVE_RULE = "archive";
+export const ARCHIVE_DIR = "Archive";
+export const QUARANTINE_DIR = `${STATE_DIR}/quarantine`;

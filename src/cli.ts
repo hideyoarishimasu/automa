@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+/**
+ * mahoraga spin <folder>                    dry run: show the plan only
+ * mahoraga spin <folder> --apply            run one spin, approving the whole plan
+ * mahoraga spin <folder> --auto             unattended spin: only trusted rules act
+ * mahoraga undo <folder>                    reverse the last spin
+ * mahoraga suggest <folder>                 list rule suggestions
+ * mahoraga approve <folder> <id> [--as F]   turn a suggestion into a rule
+ * mahoraga reject <folder> <id>             never suggest it again
+ * mahoraga trust <folder> <rule> <tier>     set ask, act or silent by hand
+ * mahoraga status <folder>                  spins, rules, trust tiers
+ * mahoraga purge <folder> [--apply] [--days N]   delete quarantine older than N days (default 30)
+ * mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]   print the line to add
+ * Exit codes: 0 success, 1 validation problem, 2 bad input.
+ */
+import * as path from "node:path";
+import { parseArgs } from "node:util";
+import { fileURLToPath } from "node:url";
+import { KEEP_DAYS, purge } from "./purge.js";
+import { currentOs, scheduleText, type Os } from "./schedule.js";
+import { approve, InputError, listSuggestions, reject, setTrust, status } from "./suggest.js";
+import { checkPolicy, RefusedError } from "./understand.js";
+import { undoLast } from "./undo.js";
+import { spin } from "./wheel.js";
+
+const USAGE = `Usage:
+  mahoraga spin <folder> [--apply | --auto]
+  mahoraga undo | suggest | status <folder>
+  mahoraga approve <folder> <id> [--as FolderName]
+  mahoraga reject <folder> <id>
+  mahoraga trust <folder> <rule> <ask|act|silent>
+  mahoraga purge <folder> [--apply] [--days N]
+  mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]`;
+
+const COMMANDS = ["spin", "undo", "suggest", "approve", "reject", "trust", "status", "purge", "schedule"];
+
+function need(v: string | undefined, what: string): string {
+  if (v === undefined) throw new InputError(`missing ${what}`);
+  return v;
+}
+
+function run(argv: string[]): number {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      apply: { type: "boolean", default: false },
+      auto: { type: "boolean", default: false },
+      days: { type: "string" },
+      as: { type: "string" },
+      at: { type: "string", default: "09:00" },
+      os: { type: "string" },
+    },
+  });
+  const [cmd, folderArg, a1, a2] = positionals;
+  if (cmd === undefined || !COMMANDS.includes(cmd) || folderArg === undefined) throw new InputError("unknown command");
+  const root = path.resolve(folderArg);
+  checkPolicy(root);
+  switch (cmd) {
+    case "spin": {
+      if (values.apply && values.auto) throw new InputError("use --apply or --auto, not both");
+      const s = spin(root, values.auto ? "auto" : values.apply ? "apply" : "dry");
+      console.log(s.report);
+      if (s.newSuggestions.length) {
+        console.log(`New rule suggestions: ${s.newSuggestions.map((x) => x.id).join(", ")}. See: mahoraga suggest <folder>`);
+      }
+      return s.rolledBack ? 1 : 0;
+    }
+    case "undo": {
+      const { message, code } = undoLast(root);
+      console.log(message);
+      return code;
+    }
+    case "suggest": console.log(listSuggestions(root)); return 0;
+    case "approve": console.log(approve(root, need(a1, "suggestion id"), values.as)); return 0;
+    case "reject": console.log(reject(root, need(a1, "suggestion id"))); return 0;
+    case "trust": console.log(setTrust(root, need(a1, "rule"), need(a2, "tier"))); return 0;
+    case "status": console.log(status(root)); return 0;
+    case "schedule": {
+      if (a1 !== "daily") throw new InputError("only `daily` is supported for now");
+      const osName = values.os ?? currentOs();
+      if (osName !== "linux" && osName !== "mac" && osName !== "windows") throw new InputError("--os must be linux, mac or windows");
+      try {
+        console.log(scheduleText(osName as Os, process.execPath, fileURLToPath(import.meta.url), root, values.at));
+      } catch (e) {
+        throw new InputError((e as Error).message);
+      }
+      return 0;
+    }
+    default: { // purge
+      const days = values.days === undefined ? KEEP_DAYS : Number(values.days);
+      if (!Number.isInteger(days) || days < 0) throw new InputError("--days must be a whole number");
+      const r = purge(root, values.apply, days);
+      const verb = values.apply ? "Deleted" : "Would delete (add --apply)";
+      console.log(`${verb} ${r.files} quarantined files from ${r.spins.length} spins older than ${days} days.`);
+      return 0;
+    }
+  }
+}
+
+function main(argv: string[]): number {
+  try {
+    return run(argv);
+  } catch (e) {
+    if (e instanceof RefusedError) console.error(`Refused: ${e.message}`);
+    else if (e instanceof InputError || (e as { code?: string }).code?.startsWith("ERR_PARSE_ARGS")) console.error(`${(e as Error).message}\n${USAGE}`);
+    else throw e;
+    return 2;
+  }
+}
+
+process.exitCode = main(process.argv.slice(2));
