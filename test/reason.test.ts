@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { cleanName, folderFor, reason } from "../src/reason.js";
-import { plan } from "../src/plan.js";
 import { understand, DEFAULT_RULES } from "../src/understand.js";
 import { tmpFolder } from "./helpers.js";
 
@@ -23,8 +22,10 @@ test("sorts by extension, unknown goes to Other", () => {
 });
 
 test("never plans two files onto one name, even differing only by case", (t) => {
-  const dir = tmpFolder(t, { "notes.txt": "1", "Notes.TXT": "2", "NOTES.txt": "3", "Documents/notes.txt": "already" });
-  const tos = reason(plan(understand(dir, "dry"))).actions.map((a) => a.to.toLowerCase());
+  // Built in memory, not on disk: a case-insensitive disk (macOS, Windows) can't hold all three names.
+  const base = understand(tmpFolder(t), "dry");
+  const s = { ...base, batch: ["NOTES.txt", "Notes.TXT", "notes.txt"] };
+  const tos = reason(s, (rel) => rel.toLowerCase() === "documents/notes.txt").actions.map((a) => a.to.toLowerCase());
   assert.equal(new Set(tos).size, 3);
   assert.ok(!tos.includes("documents/notes.txt"));
 });

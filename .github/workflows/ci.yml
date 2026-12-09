@@ -2,6 +2,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -12,10 +13,9 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         node: ["24", "26"]
-        include:
-          # macOS: case-insensitive disk and /private temp paths.
-          - os: macos-latest
-            node: "24"
+        # macOS (case-insensitive disk, /private temp paths) runs only when started by hand:
+        # its runners can sit queued for a long time on private repos.
+        include: ${{ github.event_name == 'workflow_dispatch' && fromJSON('[{"os":"macos-latest","node":"24"}]') || fromJSON('[]') }}
     steps:
       # Actions pinned to full commit SHAs, not tags.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
