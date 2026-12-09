@@ -9,6 +9,7 @@
  * mahoraga reject <folder> <id>             never suggest it again
  * mahoraga trust <folder> <rule> <tier>     set ask, act or silent by hand
  * mahoraga status <folder>                  spins, rules, trust tiers
+ * mahoraga history <folder>                 past spins and what each did
  * mahoraga purge <folder> [--apply] [--days N]   delete quarantine older than N days (default 30)
  * mahoraga watch <folder> [--dry] [--quiet SECONDS]   spin --auto whenever new files land
  * mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]   print the line to add
@@ -17,6 +18,7 @@
 import * as path from "node:path";
 import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
+import { formatHistory, spinHistory } from "./history.js";
 import { KEEP_DAYS, purge } from "./purge.js";
 import { currentOs, scheduleText, type Os } from "./schedule.js";
 import { approve, InputError, listSuggestions, reject, setTrust, status } from "./suggest.js";
@@ -29,7 +31,7 @@ import { spin } from "./wheel.js";
 
 const USAGE = `Usage:
   mahoraga spin <folder> [--apply | --auto]
-  mahoraga undo | suggest | status <folder>
+  mahoraga undo | suggest | status | history <folder>
   mahoraga approve <folder> <id> [--as FolderName]
   mahoraga reject <folder> <id>
   mahoraga trust <folder> <rule> <ask|act|silent>
@@ -37,7 +39,7 @@ const USAGE = `Usage:
   mahoraga watch <folder> [--dry] [--quiet SECONDS]
   mahoraga schedule <folder> daily [--at HH:MM] [--os linux|mac|windows]`;
 
-const COMMANDS = ["spin", "undo", "suggest", "approve", "reject", "trust", "status", "purge", "schedule", "watch"];
+const COMMANDS = ["spin", "undo", "suggest", "approve", "reject", "trust", "status", "purge", "schedule", "watch", "history"];
 
 function need(v: string | undefined, what: string): string {
   if (v === undefined) throw new InputError(`missing ${what}`);
@@ -83,6 +85,7 @@ function run(argv: string[]): number {
     case "reject": console.log(reject(root, need(a1, "suggestion id"))); return 0;
     case "trust": console.log(setTrust(root, need(a1, "rule"), need(a2, "tier"))); return 0;
     case "status": console.log(status(root)); return 0;
+    case "history": console.log(formatHistory(spinHistory(root))); return 0;
     case "watch": {
       if (values.apply) throw new InputError("watch never uses --apply: nobody is there to approve. Trusted rules act; others wait.");
       const quietMs = values.quiet === undefined ? QUIET_MS : Number(values.quiet) * 1000;

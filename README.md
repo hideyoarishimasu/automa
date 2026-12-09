@@ -13,6 +13,7 @@ Needs Node 24 LTS or newer. No runtime dependencies.
     mahoraga spin <folder> --auto                     # unattended: only trusted rules act
     mahoraga undo <folder>                            # reverse the last spin
     mahoraga status <folder>                          # spins, rules, trust tiers
+    mahoraga history <folder>                         # past spins: applied, undone, rolled back
     mahoraga suggest <folder>                         # rules the wheel proposes
     mahoraga approve <folder> <id> [--as FolderName]  # accept one
     mahoraga reject <folder> <id>                     # never suggest it again
