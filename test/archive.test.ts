@@ -26,7 +26,7 @@ test("old sorted files move to Archive/<folder>/, new ones stay; undo restores",
   const s = spin(dir, "apply");
   assert.deepEqual(s.actions.map((a) => [a.kind, a.to]).sort(), [["archive", "Archive/Images/old.png"], ["move", "Documents/loose.txt"]]);
   assert.ok(fs.existsSync(path.join(dir, "Images/new.png")));
-  assert.match(s.report, /old, archived/);
+  assert.match(s.report, /### Archived, old \(1\)\n- Images\/old\.png → Archive\/Images\/old\.png/);
   undoLast(dir);
   assert.deepEqual(snapshot(dir), before);
   assert.ok(!fs.existsSync(path.join(dir, "Archive")), "undo removes the Archive folder it made");

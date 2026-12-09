@@ -15,7 +15,8 @@ test("duplicates in one batch: shortest name stays, the rest go to quarantine", 
   assert.equal(q[0]?.from, "a copy.txt");
   assert.equal(q[0]?.dupeOf, "Documents/a.txt");
   assert.ok(fs.existsSync(path.join(dir, q[0]?.to ?? "")));
-  assert.match(s.report, /1 duplicates quarantined/);
+  assert.match(s.report, /1 duplicate quarantined/);
+  assert.match(s.report, /- a copy\.txt \(same as Documents\/a\.txt\)/);
 });
 
 test("a new file matching an organized one is quarantined", (t) => {

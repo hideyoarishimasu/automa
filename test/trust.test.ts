@@ -49,7 +49,7 @@ test("silent only by hand, and the report shows a count", (t) => {
   setTrust(dir, "Documents", "silent");
   const s = spin(dir, "auto");
   assert.equal(s.actions.length, 2);
-  assert.match(s.report, /plus 2 actions from silent rules/);
+  assert.match(s.report, /Plus 2 actions from silent rules/);
   assert.throws(() => setTrust(dir, "Documents", "boss"));
   assert.throws(() => setTrust(dir, "Nope", "act"));
 });
