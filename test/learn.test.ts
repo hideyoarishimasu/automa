@@ -10,7 +10,7 @@ test("suggests a rule once a type lands in Other 3 times, only once", (t) => {
   assert.deepEqual(spin(dir, "apply").newSuggestions, []);
   fs.writeFileSync(path.join(dir, "c.xyz"), "c");
   const s = spin(dir, "apply");
-  assert.deepEqual(s.newSuggestions.map((x) => x.ext), ["xyz"]);
+  assert.deepEqual(s.newSuggestions.map((x) => x.value), ["xyz"]);
   assert.equal(s.memory.spins, 2);
   fs.writeFileSync(path.join(dir, "d.xyz"), "d");
   assert.deepEqual(spin(dir, "apply").newSuggestions, []);

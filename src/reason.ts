@@ -15,7 +15,24 @@ export function cleanName(name: string): string {
   return ext ? `${stem}.${ext}` : stem;
 }
 
-export function folderFor(name: string, folders: Record<string, string[]>): string {
+/** Lowercase words in a file name (without its folder and extension). */
+export function nameWords(name: string): string[] {
+  const base = path.basename(name, path.extname(name));
+  return base.normalize("NFKD").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/** The name rule that matches, if any. "invoice" also matches "invoices". */
+export function nameRuleFor(name: string, names: Record<string, string[]>): string | undefined {
+  const words = nameWords(name);
+  for (const [folder, wanted] of Object.entries(names)) {
+    if (wanted.some((w) => words.includes(w) || words.includes(`${w}s`))) return folder;
+  }
+  return undefined;
+}
+
+export function folderFor(name: string, folders: Record<string, string[]>, names: Record<string, string[]> = {}): string {
+  const byName = nameRuleFor(name, names);
+  if (byName !== undefined) return byName;
   const ext = path.extname(name).slice(1).toLowerCase();
   for (const [folder, exts] of Object.entries(folders)) if (exts.includes(ext)) return folder;
   return OTHER;
@@ -57,7 +74,7 @@ export function reason(s: SpinState, exists: (rel: string) => boolean = (rel) =>
       continue;
     }
     // Case-insensitive "taken" set so Notes.TXT and notes.txt never collide on macOS/Windows.
-    const to = freeName(path.join(folderFor(f, s.rules.folders), cleanName(path.basename(f))), taken, exists);
+    const to = freeName(path.join(folderFor(f, s.rules.folders, s.rules.names), cleanName(path.basename(f))), taken, exists);
     taken.add(to.toLowerCase());
     if (fp !== undefined) keeperByHash.set(fp, to);
     planned.set(f, { from: f, to, kind: "move" });

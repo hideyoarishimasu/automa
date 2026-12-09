@@ -2,7 +2,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fingerprint } from "./fsutil.js";
-import { OTHER, type SpinState } from "./types.js";
+import { OTHER, ruleFolders, type SpinState } from "./types.js";
 
 /** Files directly inside each rule folder (and Other). These are what earlier spins sorted. */
 export function organizedFiles(root: string, folders: string[]): string[] {
@@ -28,7 +28,7 @@ export function retrieve(s: SpinState): SpinState {
   // Only hash organized files whose size matches a batch file: a different size can't be a duplicate.
   const existing: Record<string, string> = {};
   const picks = new Set([...s.archivePicks, ...s.resortPicks]);
-  for (const rel of organizedFiles(s.root, Object.keys(s.rules.folders))) {
+  for (const rel of organizedFiles(s.root, ruleFolders(s.rules))) {
     if (picks.has(rel)) continue; // Leaving its folder this spin, so it can't be the copy we keep.
     const p = path.join(s.root, rel);
     if (sizes.has(fs.statSync(p).size)) existing[rel] = fingerprint(p);

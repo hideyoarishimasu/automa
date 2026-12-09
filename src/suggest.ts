@@ -1,21 +1,26 @@
 /** Commands that read or change rules: suggest, approve, reject, trust, status. */
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { readJson, writeJson } from "./fsutil.js";
+import { writeJson } from "./fsutil.js";
+import { loadSuggestionsFile } from "./learn.js";
 import { PROMOTE_AFTER, trustOf } from "./trust.js";
 import { loadMemory, loadRules } from "./understand.js";
-import { ARCHIVE_RULE, DUPLICATES_RULE, QUARANTINE_DIR, STATE_DIR, type Suggestions, type Tier } from "./types.js";
+import { ARCHIVE_RULE, DUPLICATES_RULE, QUARANTINE_DIR, ruleFolders, STATE_DIR, type Suggestion, type Suggestions, type Tier } from "./types.js";
 
 export class InputError extends Error {}
 
 const sugPath = (root: string): string => path.join(root, STATE_DIR, "suggestions.json");
-const loadSuggestions = (root: string): Suggestions => readJson<Suggestions>(sugPath(root), { version: 1, items: [] });
+const loadSuggestions = (root: string): Suggestions => loadSuggestionsFile(sugPath(root));
+
+const describe = (i: Suggestion): string => i.kind === "ext"
+  ? `put .${i.value} files in ${i.folder}/ (seen ${i.seen} times in Other)`
+  : `put files with "${i.value}" in the name in ${i.folder}/ (seen in ${i.seen} file names)`;
 
 export function listSuggestions(root: string): string {
   const pending = loadSuggestions(root).items.filter((i) => i.status === "pending");
   if (!pending.length) return "No rule suggestions waiting.";
   return ["Rule suggestions (approve with: mahoraga approve <folder> <id> [--as FolderName])", "",
-    ...pending.map((i) => `- ${i.id}: put .${i.ext} files in ${i.folder}/ (seen ${i.seen} times in Other)`)].join("\n");
+    ...pending.map((i) => `- ${i.id}: ${describe(i)}`)].join("\n");
 }
 
 /** Turns a suggestion into a rule. It starts at the ask tier. */
@@ -26,14 +31,19 @@ export function approve(root: string, id: string, as?: string): string {
   const folder = as ?? item.folder;
   if (!/^[A-Za-z0-9][A-Za-z0-9 _-]*$/.test(folder) || [DUPLICATES_RULE, ARCHIVE_RULE, "Archive", "Other"].includes(folder)) throw new InputError(`bad folder name "${folder}"`);
   const rules = loadRules(root);
-  rules.folders[folder] = [...new Set([...(rules.folders[folder] ?? []), item.ext])];
   const memory = loadMemory(root);
-  const { [item.ext]: _dropped, ...unknownTypes } = memory.unknownTypes;
+  const add = (map: Record<string, string[]>): Record<string, string[]> =>
+    ({ ...map, [folder]: [...new Set([...(map[folder] ?? []), item.value])] });
+  const { [item.value]: _t, ...unknownTypes } = memory.unknownTypes;
+  const { [item.value]: _w, ...nameWords } = memory.nameWords;
+  const next = item.kind === "ext" ? { ...rules, folders: add(rules.folders) } : { ...rules, names: add(rules.names) };
+  const nextMemory = item.kind === "ext" ? { ...memory, unknownTypes } : { ...memory, nameWords };
   fs.mkdirSync(path.join(root, STATE_DIR), { recursive: true });
-  writeJson(path.join(root, STATE_DIR, "rules.json"), rules);
-  writeJson(path.join(root, STATE_DIR, "memory.json"), { ...memory, unknownTypes });
+  writeJson(path.join(root, STATE_DIR, "rules.json"), next);
+  writeJson(path.join(root, STATE_DIR, "memory.json"), nextMemory);
   writeJson(sugPath(root), { ...sugs, items: sugs.items.filter((i) => i !== item) });
-  return `Approved: .${item.ext} files now go to ${folder}/. The rule starts at the ask tier.`;
+  const what = item.kind === "ext" ? `.${item.value} files` : `files with "${item.value}" in the name`;
+  return `Approved: ${what} now go to ${folder}/. The rule starts at the ask tier.`;
 }
 
 /** Hides a suggestion for good. */
@@ -49,7 +59,7 @@ export function reject(root: string, id: string): string {
 /** Sets a rule's tier by hand. This is the only way to reach silent. */
 export function setTrust(root: string, rule: string, tier: string): string {
   if (tier !== "ask" && tier !== "act" && tier !== "silent") throw new InputError("tier must be ask, act or silent");
-  const known = [...Object.keys(loadRules(root).folders), "Other", DUPLICATES_RULE, ARCHIVE_RULE];
+  const known = [...ruleFolders(loadRules(root)), "Other", DUPLICATES_RULE, ARCHIVE_RULE];
   if (!known.includes(rule)) throw new InputError(`unknown rule "${rule}". Rules: ${known.join(", ")}`);
   const memory = loadMemory(root);
   const t = trustOf(memory, rule);
@@ -75,7 +85,11 @@ export function status(root: string): string {
     `Suggestions waiting: ${pending}`,
     `Files in quarantine: ${quarantined}`,
     "", "Rules and trust tiers:",
-    ...Object.entries(rules.folders).map(([f, exts]) => row(f, `, ${exts.length} types`)),
+    ...ruleFolders(rules).map((f) => {
+      const exts = rules.folders[f]?.length ?? 0;
+      const words = rules.names[f] ?? [];
+      return row(f, `${exts ? `, ${exts} types` : ""}${words.length ? `, names with: ${words.join(", ")}` : ""}`);
+    }),
     row("Other", ", anything unmatched"),
     row(DUPLICATES_RULE, ", same-content copies"),
     row(ARCHIVE_RULE, rules.archiveAfterDays === null ? ", off (set archiveAfterDays in rules.json)" : `, files untouched ${rules.archiveAfterDays}+ days`),

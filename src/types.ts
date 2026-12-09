@@ -4,6 +4,8 @@ export interface Rules {
   version: 1;
   /** Folder name -> file extensions (lowercase, no dot) that belong there. */
   folders: Record<string, string[]>;
+  /** Folder name -> words; a file whose name holds one of these words goes there. Beats extension rules. */
+  names: Record<string, string[]>;
   /** How file names are cleaned. Only "kebab" for now. */
   renameStyle: "kebab";
   /** Sorted files untouched this many days move to Archive/<folder>/. null turns archiving off. */
@@ -29,13 +31,18 @@ export interface Memory {
   spins: number;
   /** Extension -> how many times it landed in Other. */
   unknownTypes: Record<string, number>;
+  /** Word in sorted file names -> how many files had it (feeds name-rule suggestions). */
+  nameWords: Record<string, number>;
   /** Rule name -> trust. Missing means a new rule: ask, 0 clean spins. */
   trust: Record<string, Trust>;
 }
 
 export interface Suggestion {
   id: string;
-  ext: string;
+  /** ext: a file type rule. name: a word-in-file-name rule. */
+  kind: "ext" | "name";
+  /** The extension or the word. */
+  value: string;
   folder: string;
   seen: number;
   status: "pending" | "rejected";
@@ -99,6 +106,11 @@ export interface SpinState {
 }
 
 export const STATE_DIR = ".mahoraga";
+
+/** Every folder the rules sort into (extension and name rules). */
+export function ruleFolders(rules: Rules): string[] {
+  return [...new Set([...Object.keys(rules.folders), ...Object.keys(rules.names)])];
+}
 export const OTHER = "Other";
 export const DUPLICATES_RULE = "duplicates";
 export const ARCHIVE_RULE = "archive";

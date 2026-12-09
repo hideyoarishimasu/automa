@@ -16,16 +16,21 @@ export const DEFAULT_RULES: Rules = {
     Archives: ["zip", "rar", "7z", "tar", "gz", "tgz"],
     Code: ["py", "js", "ts", "html", "css", "json", "sh", "java", "c", "cpp", "go", "rs"],
   },
+  // GUESS: two common name patterns to start with.
+  names: {
+    Screenshots: ["screenshot", "screencast"],
+    Receipts: ["invoice", "receipt"],
+  },
   renameStyle: "kebab",
   // GUESS: off until you set a number of days in rules.json (180 is a common choice).
   archiveAfterDays: null,
 };
 
-export const EMPTY_MEMORY: Memory = { version: 1, spins: 0, unknownTypes: {}, trust: {} };
+export const EMPTY_MEMORY: Memory = { version: 1, spins: 0, unknownTypes: {}, nameWords: {}, trust: {} };
 
 /** Fills fields added after a file was first written. */
 export function migrateMemory(m: Partial<Memory>): Memory {
-  return { version: 1, spins: m.spins ?? 0, unknownTypes: m.unknownTypes ?? {}, trust: m.trust ?? {} };
+  return { version: 1, spins: m.spins ?? 0, unknownTypes: m.unknownTypes ?? {}, nameWords: m.nameWords ?? {}, trust: m.trust ?? {} };
 }
 
 export function loadMemory(root: string): Memory {
@@ -37,6 +42,8 @@ export function loadRules(root: string): Rules {
   return {
     version: 1,
     folders: r.folders ?? DEFAULT_RULES.folders,
+    // A rules.json written before name rules existed gets none, so nothing changes under you.
+    names: r.names ?? (r.folders ? {} : DEFAULT_RULES.names),
     renameStyle: "kebab",
     archiveAfterDays: r.archiveAfterDays ?? null,
   };

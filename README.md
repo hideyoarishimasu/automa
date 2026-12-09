@@ -48,6 +48,14 @@ Every rule (each folder, plus `duplicates` and `archive`) starts at **ask**: it 
 
 Duplicates (same content hash) are never deleted. The shortest-named copy stays; the others move to `.mahoraga/quarantine/<spin>/`, and undo brings them back.
 
+## Name rules
+
+`rules.json` can also sort by words in the file name. These beat file-type rules:
+
+    "names": { "Screenshots": ["screenshot", "screencast"], "Receipts": ["invoice", "receipt"] }
+
+Words match whole words, with a plural "s" also allowed. The Learn step counts words that keep appearing in file names (4+ letters, skipping noise such as "copy" or "final"), and after 5 files it suggests a name rule (`name-<word>`). A `rules.json` written before name rules existed gets none added.
+
 After you approve a rule, files of that type already in `Other/` move to the new folder on the next spin.
 
 Watch mode waits for 5 quiet seconds after new files land, then spins with `--auto`, so only trusted rules act. It never uses `--apply`.
